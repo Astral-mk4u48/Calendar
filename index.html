@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+/* ── SHEET URL — change this to swap units ── */
+:root {
+  --sheet-url: "";
+  --sage:     #7BA891;
+  --sage-lt:  #A8C5B5;
+  --sage-dk:  #4E7A65;
+  --steel:    #6B8FA8;
+  --steel-lt: #A2BDD1;
+  --steel-dk: #3E6178;
+  --slate:    #5E6E7A;
+  --mist:     #F4F7F5;
+  --cloud:    #FAFCFB;
+  --ink:      #253035;
+  --ash:      #7A8E96;
+  --line:     rgba(107,143,168,.15);
+  --r:        14px;
+}
+body.dark {
+  --mist:  #1a2226;
+  --cloud: #222e33;
+  --ink:   #e8f0ed;
+  --ash:   #8aa8b0;
+  --slate: #9ab5be;
+  --line:  rgba(162,189,209,.12);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--mist);
+  color: var(--ink);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 65% 55% at 10% 15%, rgba(123,168,145,.14) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 65% at 90% 85%, rgba(107,143,168,.14) 0%, transparent 55%);
+}
+
+/* ── LOADING SCREEN ── */
+#loadScreen {
+  position:fixed; inset:0; z-index:999;
+  background:var(--mist);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+}
+.load-spinner {
+  width:40px; height:40px; border-radius:50%;
+  border:3px solid var(--line);
+  border-top-color:var(--sage);
+  animation:spin .8s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+.load-text { font-size:15px; font-weight:600; color:var(--ink); }
+.load-sub  { font-size:12px; color:var(--ash); margin-top:-4px; }
+#loadScreen.hidden { display:none; }
+
+/* ── HEADER ── */
+header {
+  position:relative; z-index:2;
+  padding: 48px 52px 24px;
+  display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:20px;
+}
+.header-left h1 {
+  font-family:'DM Serif Display',serif;
+  font-size: clamp(2rem,5vw,3.1rem);
+  color:var(--ink); letter-spacing:-.5px; line-height:1.05;
+}
+.header-left h1 em { font-style:italic; color:var(--sage-dk); }
+.header-left p { margin-top:6px; color:var(--ash); font-size:13px; font-weight:300; letter-spacing:.2px; }
+.progress-wrap { display:flex; flex-direction:column; align-items:flex-end; gap:7px; }
+.progress-meta { display:flex; justify-content:space-between; width:240px; }
+.progress-meta span { font-size:12.5px; color:var(--ash); }
+.progress-meta strong { font-size:12.5px; color:var(--sage-dk); font-weight:600; }
+.track { width:240px; height:9px; background:rgba(107,143,168,.15); border-radius:99px; overflow:hidden; }
+.fill {
+  height:100%;
+  background: linear-gradient(90deg, var(--sage), var(--steel));
+  border-radius:99px;
+  transition: width .75s cubic-bezier(.4,0,.2,1);
+  position:relative;
+}
+.fill::after {
+  content:''; position:absolute; right:0; top:0; bottom:0; width:4px;
+  background:rgba(255,255,255,.5); border-radius:99px;
+  animation: shimmer 2s ease-in-out infinite;
+}
+@keyframes shimmer { 0%,100%{opacity:.3} 50%{opacity:.9} }
+
+/* ── COUNTDOWN ── */
+.countdown-strip {
+  position:relative; z-index:2;
+  margin: 0 52px 18px;
+  padding: 18px 24px;
+  background: linear-gradient(135deg, rgba(62,97,120,.08), rgba(78,122,101,.08));
+  border: 1.5px solid rgba(107,143,168,.22);
+  border-radius: var(--r);
+  display:flex; align-items:center; gap:20px; flex-wrap:wrap;
+  overflow:hidden;
+}
+.countdown-strip::after {
+  content:''; position:absolute; right:-30px; top:-30px;
+  width:140px; height:140px; border-radius:50%;
+  background: radial-gradient(circle, rgba(107,143,168,.08) 0%, transparent 70%);
+  pointer-events:none;
+}
+.cd-icon { font-size:26px; flex-shrink:0; }
+.cd-text { flex:1; min-width:160px; }
+.cd-text strong { display:block; font-size:14.5px; font-weight:600; color:var(--ink); }
+.cd-text span { font-size:12.5px; color:var(--ash); }
+.cd-countdown { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+.cd-block {
+  display:flex; flex-direction:column; align-items:center;
+  border: 1.5px solid var(--line);
+  border-radius:10px; padding:8px 14px; min-width:56px;
+  background: rgba(255,255,255,.7);
+  transition: border-color .3s, background .3s;
+}
+body.dark .cd-block { background: rgba(255,255,255,.04); }
+.cd-block.urgent { border-color: rgba(192,80,80,.4); background: rgba(192,80,80,.06); }
+.cd-block.urgent .cd-num { color: #c05050; }
+.cd-num {
+  font-family:'DM Serif Display',serif;
+  font-size:2rem; font-weight:400; line-height:1;
+  color:var(--steel-dk); letter-spacing:-.5px;
+  transition: color .3s;
+}
+.cd-unit { font-size:9px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--ash); margin-top:3px; }
+.cd-sep { font-size:1.4rem; color:var(--ash); font-weight:300; margin-bottom:14px; }
+.cd-done {
+  padding:10px 22px; border-radius:10px;
+  background:linear-gradient(135deg,var(--sage),var(--steel));
+  color:#fff; font-size:14px; font-weight:700; letter-spacing:.3px;
+  animation: cdpulse 2.5s ease-in-out infinite;
+}
+@keyframes cdpulse {
+  0%,100%{ box-shadow:0 0 0 0 rgba(107,143,168,.4); }
+  50%    { box-shadow:0 0 0 8px rgba(107,143,168,0); }
+}
+
+/* ── SANDBOX ── */
+.sandbox-banner {
+  position:relative; z-index:2;
+  margin: 0 52px 18px;
+  padding: 13px 20px;
+  background: rgba(123,168,145,.07);
+  border: 1.5px dashed rgba(123,168,145,.4);
+  border-radius: var(--r);
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+}
+.sandbox-banner p { flex:1; font-size:13.5px; color:var(--slate); }
+.sandbox-banner p strong { color:var(--sage-dk); }
+.sandbox-btn {
+  padding:7px 20px; border-radius:99px;
+  background:var(--sage); border:none; color:#fff;
+  font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600;
+  cursor:pointer; text-decoration:none; display:inline-block;
+  transition: background .2s, transform .15s;
+}
+.sandbox-btn:hover { background:var(--sage-dk); transform:translateY(-1px); }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  position:relative; z-index:2;
+  padding: 0 52px 20px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+.filters { display:flex; gap:7px; flex-wrap:wrap; }
+.filter-btn {
+  padding:6px 15px; border-radius:99px;
+  border:1.5px solid var(--line); background:transparent; color:var(--ash);
+  font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500;
+  cursor:pointer; transition:all .2s;
+}
+.filter-btn:hover { border-color:var(--sage-lt); color:var(--sage-dk); }
+.filter-btn.active { background:var(--sage); border-color:var(--sage); color:#fff; box-shadow:0 2px 10px rgba(123,168,145,.35); }
+.study-toggle {
+  padding:7px 18px; border-radius:99px;
+  border:1.5px solid var(--steel-lt); background:transparent; color:var(--steel-dk);
+  font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600;
+  cursor:pointer; display:flex; align-items:center; gap:8px;
+  transition: all .25s;
+}
+.study-toggle .tog-dot { width:8px; height:8px; border-radius:50%; background:var(--steel-lt); transition:background .25s; }
+.study-toggle:hover { background:rgba(107,143,168,.1); }
+.study-toggle.active { background:linear-gradient(135deg,var(--steel-dk),var(--slate)); color:#fff; border-color:transparent; box-shadow:0 3px 14px rgba(62,97,120,.35); }
+.study-toggle.active .tog-dot { background:rgba(255,255,255,.6); }
+
+/* ── LEGEND ── */
+.legend { position:relative; z-index:2; padding:0 52px 18px; display:flex; gap:18px; flex-wrap:wrap; }
+.legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ash); }
+.ld { width:10px; height:10px; border-radius:50%; }
+.ld-done    { background:var(--sage); }
+.ld-todo    { background:var(--steel-lt); }
+.ld-project { background:var(--steel-dk); }
+.ld-test    { background:#c47070; }
+
+/* ── MAIN ── */
+main { position:relative; z-index:1; padding:0 52px 100px; max-width:1400px; margin:0 auto; }
+.week-group { margin-bottom:34px; }
+.week-header { display:flex; align-items:center; gap:10px; margin-bottom:13px; padding-left:2px; }
+.week-label { font-family:'DM Serif Display',serif; font-size:.95rem; color:var(--steel-dk); opacity:.65; letter-spacing:.3px; }
+.week-tag { padding:2px 9px; border-radius:99px; font-size:10px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; border:1.5px solid; }
+.tag-done     { color:var(--sage-dk);  border-color:var(--sage-lt);  background:rgba(123,168,145,.1); }
+.tag-active   { color:#4a7a60;         border-color:#7aba90;         background:rgba(74,122,96,.1); }
+.tag-upcoming { color:var(--steel-dk); border-color:var(--steel-lt); background:rgba(107,143,168,.1); }
+.tag-sprint   { color:#9a6630;         border-color:#d4a06a;         background:rgba(154,102,48,.08); }
+.tag-review   { color:#6e4f96;         border-color:#b090d6;         background:rgba(110,79,150,.08); }
+.tag-deadline { color:#a04040;         border-color:#d08080;         background:rgba(160,64,64,.08); }
+.cards-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+
+/* ── CARD ── */
+.card {
+  background:var(--cloud); border-radius:var(--r);
+  border:1.5px solid var(--line); padding:18px 20px 16px;
+  display:flex; flex-direction:column; gap:9px;
+  position:relative;
+  transition:transform .2s, box-shadow .2s, border-color .2s;
+  animation:fadeUp .38s both; cursor:default;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);} }
+.card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  border-radius:var(--r) var(--r) 0 0;
+  background:linear-gradient(90deg,var(--sage-lt),var(--steel-lt));
+  opacity:0; transition:opacity .2s;
+}
+.card:hover { transform:translateY(-3px); box-shadow:0 8px 28px rgba(37,48,53,.09); border-color:var(--sage-lt); }
+.card:hover::before { opacity:1; }
+.card.done { background:rgba(123,168,145,.07); }
+.card.done .card-title { color:var(--ash); text-decoration:line-through; text-decoration-color:rgba(123,168,145,.6); }
+.card.is-project { border-color:rgba(107,143,168,.3); }
+.card.is-project::before { background:linear-gradient(90deg,var(--steel),var(--steel-lt)); opacity:1; }
+.card.is-test { border-color:rgba(176,74,74,.3); }
+.card.is-test::before { background:linear-gradient(90deg,#c47070,#e8a090); opacity:1; }
+.card.just-completed { animation:completeBurst .55s ease forwards; }
+@keyframes completeBurst { 0%{transform:scale(1);}35%{transform:scale(1.03);box-shadow:0 0 0 6px rgba(123,168,145,.25);}100%{transform:scale(1);} }
+.card.is-today { border-color:var(--sage) !important; box-shadow:0 0 0 3px rgba(123,168,145,.18); }
+.card.is-today::before { opacity:1 !important; background:linear-gradient(90deg,var(--sage),var(--sage-lt)) !important; }
+.card.is-overdue { border-color:rgba(176,74,74,.3) !important; }
+.card.is-overdue .card-date { color:#b04a4a !important; }
+.card.is-future { opacity:.85; }
+.card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.card-date { font-size:11px; font-weight:500; color:var(--ash); letter-spacing:.5px; text-transform:uppercase; white-space:nowrap; }
+.today-dot {
+  display:inline-block; padding:1px 6px; border-radius:99px;
+  background:var(--sage); color:#fff; font-size:9px; font-weight:700; letter-spacing:.5px;
+  vertical-align:middle; margin-left:4px;
+  animation:todaypulse 2s ease-in-out infinite;
+}
+@keyframes todaypulse { 0%,100%{box-shadow:0 0 0 0 rgba(123,168,145,.4);}50%{box-shadow:0 0 0 5px rgba(123,168,145,0);} }
+.badge { padding:3px 9px; border-radius:99px; font-size:10.5px; font-weight:600; white-space:nowrap; }
+.badge-done    { background:rgba(123,168,145,.22); color:var(--sage-dk); cursor:pointer; transition:background .15s; user-select:none; }
+.badge-done:hover { background:rgba(176,74,74,.15); color:#a04040; }
+.badge-todo    { background:rgba(107,143,168,.15); color:var(--steel-dk); cursor:pointer; transition:background .15s; user-select:none; }
+.badge-todo:hover { background:rgba(107,143,168,.28); transform:scale(1.04); }
+.badge-project { background:rgba(62,97,120,.15); color:var(--steel-dk); cursor:pointer; transition:background .15s; user-select:none; }
+.badge-project:hover { background:rgba(62,97,120,.28); transform:scale(1.04); }
+.badge-test    { background:rgba(176,74,74,.12); color:#a04040; }
+.card-title { font-size:15px; font-weight:600; color:var(--ink); line-height:1.3; }
+.card-special { font-size:12.5px; color:var(--sage-dk); font-weight:400; display:flex; align-items:center; gap:5px; }
+.card-special::before { content:'✦'; font-size:9px; }
+.card-footer {
+  display:flex; flex-direction:column; gap:8px; margin-top:4px;
+  border-top:1px solid var(--line); padding-top:10px;
+}
+.card-footer-row {
+  display:flex; align-items:center; gap:8px;
+}
+.card-actions { display:flex; align-items:center; gap:6px; margin-left:auto; flex-shrink:0; }
+.card-link a {
+  font-size:12px; color:var(--steel); text-decoration:none;
+  display:inline-flex; align-items:center; gap:3px;
+  font-weight:600; transition:color .15s;
+  padding:4px 10px; border-radius:99px;
+  border:1.5px solid rgba(107,143,168,.25);
+  background:transparent;
+}
+.card-link a:hover { color:#fff; background:var(--steel); border-color:var(--steel); }
+.card-link a::after { content:'↗'; font-size:10px; }
+.coming-soon { font-size:12px; color:var(--ash); font-style:italic; }
+.res-btn {
+  padding:4px 11px; border-radius:99px;
+  border:1.5px solid rgba(107,143,168,.25);
+  background:transparent; color:var(--steel);
+  font-family:'DM Sans',sans-serif; font-size:11.5px; font-weight:600;
+  cursor:pointer; transition:all .2s; white-space:nowrap; display:flex; align-items:center; gap:4px;
+}
+.res-btn:hover { background:var(--steel); color:#fff; border-color:var(--steel); }
+
+/* ── STUCK ── */
+.stuck-btn {
+  width:20px; height:20px; border-radius:50%;
+  border:1.5px solid var(--line); cursor:pointer;
+  font-size:10px; display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; transition:transform .15s, background .2s;
+  background:var(--mist); color:var(--ash);
+}
+.stuck-btn:hover { transform:scale(1.2); }
+.stuck-btn.is-stuck { background:rgba(240,192,48,.2); color:#9a7000; border-color:rgba(240,192,48,.5); }
+.card.is-stuck-card { border-color:rgba(240,192,48,.5) !important; }
+.card.is-stuck-card::before { background:linear-gradient(90deg,#f0c030,#f0a030) !important; opacity:1 !important; }
+.stuck-banner { display:flex; align-items:center; gap:5px; font-size:11px; font-weight:600; color:#9a7000; background:rgba(240,192,48,.12); border-radius:6px; padding:2px 8px; width:fit-content; }
+
+/* ── PRIORITY ── */
+.priority-btn {
+  width:20px; height:20px; border-radius:50%;
+  border:1.5px solid var(--line); cursor:pointer;
+  font-size:9px; display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; transition:transform .15s;
+  background:var(--mist); color:var(--ash);
+}
+.priority-btn:hover { transform:scale(1.2); }
+.priority-btn.p-high   { background:rgba(176,74,74,.15);  color:#a04040; border-color:rgba(176,74,74,.3); }
+.priority-btn.p-medium { background:rgba(212,160,106,.2); color:#8a5a20; border-color:rgba(212,160,106,.4); }
+.priority-btn.p-low    { background:rgba(107,143,168,.15);color:var(--steel-dk); border-color:var(--steel-lt); }
+.priority-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.p-dot-high   { background:#c47070; }
+.p-dot-medium { background:#d4a06a; }
+.p-dot-low    { background:var(--steel-lt); }
+.p-dot-none   { display:none; }
+
+/* ── NOTES ── */
+.notes-toggle {
+  background:none; border:none; cursor:pointer;
+  font-size:11px; color:var(--ash); font-family:'DM Sans',sans-serif;
+  font-weight:500; padding:2px 4px; border-radius:5px;
+  transition:color .2s; display:flex; align-items:center; gap:3px;
+}
+.notes-toggle:hover { color:var(--steel-dk); }
+.notes-toggle.has-note { color:var(--sage-dk); }
+.notes-area { display:none; margin-top:8px; }
+.notes-area.open { display:block; }
+.notes-textarea {
+  width:100%; padding:8px 10px; border-radius:8px;
+  border:1.5px solid var(--line); background:var(--mist);
+  font-family:'DM Sans',sans-serif; font-size:12.5px; color:var(--ink);
+  resize:none; min-height:60px; line-height:1.4; transition:border-color .2s;
+}
+.notes-textarea:focus { outline:none; border-color:var(--sage-lt); }
+.notes-textarea::placeholder { color:var(--ash); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position:fixed; inset:0; z-index:200;
+  background:rgba(37,48,53,.5); backdrop-filter:blur(5px);
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .25s; padding:20px;
+}
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal {
+  background:var(--cloud); border-radius:18px; border:1.5px solid var(--line);
+  padding:30px 32px 26px; max-width:720px; width:100%;
+  box-shadow:0 28px 70px rgba(37,48,53,.2);
+  transform:translateY(18px) scale(.96);
+  transition:transform .28s cubic-bezier(.4,0,.2,1);
+  max-height:90vh; overflow-y:auto;
+}
+.modal-overlay.open .modal { transform:translateY(0) scale(1); }
+.modal-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
+.modal-header h3 { font-family:'DM Serif Display',serif; font-size:1.35rem; color:var(--ink); }
+.modal-close {
+  width:30px; height:30px; border-radius:50%;
+  border:1.5px solid var(--line); background:transparent; color:var(--ash);
+  font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  transition:all .2s; flex-shrink:0;
+}
+.modal-close:hover { background:var(--ink); color:#fff; border-color:var(--ink); }
+.modal-sub { font-size:13px; color:var(--ash); margin-bottom:20px; }
+.code-block { background:#1c2830; border-radius:10px; padding:18px 20px; margin-bottom:14px; }
+.code-block .blk-label { font-size:10px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:rgba(162,189,209,.5); margin-bottom:10px; display:block; }
+.code-block code { font-family:'JetBrains Mono',monospace; font-size:13.5px; line-height:1.7; color:#c4dae6; display:block; white-space:pre; overflow-x:auto; }
+.tip-box { background:rgba(123,168,145,.08); border:1.5px solid rgba(123,168,145,.2); border-radius:10px; padding:13px 16px; font-size:13px; color:var(--slate); line-height:1.5; }
+.tip-box strong { color:var(--sage-dk); }
+
+/* ── STUDY PANEL ── */
+.study-panel {
+  position:relative; z-index:2; margin:0 52px 28px;
+  background:var(--cloud); border:1.5px solid rgba(107,143,168,.25);
+  border-radius:18px; overflow:hidden;
+  max-height:0; transition:max-height .5s cubic-bezier(.4,0,.2,1), opacity .3s;
+  opacity:0; pointer-events:none;
+}
+.study-panel.open { max-height:900px; opacity:1; pointer-events:all; }
+.study-inner { padding:28px 32px 30px; }
+.study-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.study-header h2 { font-family:'DM Serif Display',serif; font-size:1.5rem; color:var(--ink); }
+.study-meta { font-size:13px; color:var(--ash); margin-bottom:22px; }
+.study-meta span { color:var(--sage-dk); font-weight:600; }
+.quiz-q { background:var(--mist); border-radius:var(--r); padding:22px 24px; margin-bottom:14px; }
+.q-num { font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--steel); margin-bottom:8px; }
+.q-text { font-size:16px; font-weight:600; color:var(--ink); line-height:1.4; margin-bottom:18px; }
+.q-options { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.q-opt { padding:10px 14px; border-radius:10px; border:1.5px solid var(--line); background:var(--cloud); font-family:'DM Sans',sans-serif; font-size:13.5px; font-weight:500; color:var(--ink); cursor:pointer; text-align:left; transition:all .18s; line-height:1.3; }
+.q-opt:hover:not(:disabled) { border-color:var(--steel-lt); background:rgba(107,143,168,.07); transform:translateY(-1px); }
+.q-opt.correct { background:rgba(123,168,145,.18); border-color:var(--sage); color:var(--sage-dk); }
+.q-opt.wrong   { background:rgba(176,74,74,.1); border-color:#d08080; color:#a04040; }
+.q-opt:disabled { cursor:default; }
+.q-feedback { margin-top:12px; padding:10px 14px; border-radius:9px; font-size:13px; line-height:1.4; display:none; }
+.q-feedback.show { display:block; }
+.q-feedback.good { background:rgba(123,168,145,.12); color:var(--sage-dk); border:1px solid rgba(123,168,145,.25); }
+.q-feedback.bad  { background:rgba(176,74,74,.08); color:#a04040; border:1px solid rgba(176,74,74,.2); }
+.quiz-nav { display:flex; align-items:center; justify-content:space-between; margin-top:6px; }
+.quiz-progress-wrap { flex:1; margin:0 16px; }
+.quiz-track { height:5px; background:rgba(107,143,168,.15); border-radius:99px; overflow:hidden; }
+.quiz-fill { height:100%; background:linear-gradient(90deg,var(--sage),var(--steel)); border-radius:99px; transition:width .4s; }
+.quiz-label { font-size:11.5px; color:var(--ash); text-align:center; margin-top:5px; }
+.quiz-btn { padding:9px 22px; border-radius:99px; border:none; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all .2s; }
+.quiz-btn.next { background:var(--sage); color:#fff; }
+.quiz-btn.next:hover { background:var(--sage-dk); transform:translateY(-1px); }
+.quiz-btn.next:disabled { background:rgba(107,143,168,.2); color:var(--ash); cursor:default; transform:none; }
+.quiz-btn.restart { background:rgba(107,143,168,.15); color:var(--steel-dk); }
+.quiz-btn.restart:hover { background:var(--steel); color:#fff; }
+.quiz-results { text-align:center; padding:10px 0 6px; }
+.results-score { font-family:'DM Serif Display',serif; font-size:3.5rem; color:var(--sage-dk); line-height:1; }
+.results-score span { font-size:1.5rem; color:var(--ash); font-family:'DM Sans',sans-serif; font-weight:300; }
+.results-msg { font-size:15px; color:var(--slate); margin:10px 0 20px; }
+.results-breakdown { text-align:left; }
+.results-breakdown h4 { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:10px; }
+.topic-row { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:9px; background:var(--mist); margin-bottom:6px; font-size:13px; }
+.topic-row .t-name { flex:1; color:var(--slate); }
+.topic-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.dot-good { background:var(--sage); } .dot-mid { background:#d4a06a; } .dot-bad { background:#c47070; }
+.topic-status { font-size:12px; font-weight:600; }
+.status-good { color:var(--sage-dk); } .status-mid { color:#9a6630; } .status-bad { color:#a04040; }
+
+/* ── WHAT'S NEXT ── */
+.whats-next {
+  position:relative; z-index:2; margin:0 52px 20px; padding:16px 20px;
+  background:var(--cloud); border:1.5px solid var(--line); border-radius:var(--r);
+  display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap;
+}
+.wn-title { font-family:'DM Serif Display',serif; font-size:1rem; color:var(--ink); margin-bottom:10px; }
+.wn-items { display:flex; gap:10px; flex-wrap:wrap; flex:1; }
+.wn-card { flex:1; min-width:160px; max-width:240px; padding:11px 14px; border-radius:10px; background:var(--mist); border:1.5px solid var(--line); display:flex; flex-direction:column; gap:4px; }
+.wn-card .wn-date { font-size:10.5px; font-weight:600; letter-spacing:.5px; text-transform:uppercase; color:var(--ash); }
+.wn-card .wn-name { font-size:13px; font-weight:600; color:var(--ink); line-height:1.3; }
+.wn-card .wn-type { font-size:11px; color:var(--steel); font-weight:500; }
+.wn-card.wn-today { border-color:var(--sage); background:rgba(123,168,145,.07); }
+.wn-card.wn-today .wn-date { color:var(--sage-dk); }
+.wn-empty { font-size:13.5px; color:var(--ash); font-style:italic; }
+
+/* ── ACHIEVEMENTS ── */
+.achievements-bar { position:relative; z-index:2; margin:0 52px 20px; padding:14px 20px; background:var(--cloud); border:1.5px solid var(--line); border-radius:var(--r); }
+.ach-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.ach-header h4 { font-family:'DM Serif Display',serif; font-size:1rem; color:var(--ink); }
+.ach-header span { font-size:12px; color:var(--ash); }
+.ach-list { display:flex; gap:10px; flex-wrap:wrap; }
+.ach-badge { padding:6px 12px; border-radius:99px; border:1.5px solid var(--line); font-size:12px; font-weight:600; color:var(--ash); background:var(--mist); display:flex; align-items:center; gap:6px; transition:all .3s; cursor:default; filter:grayscale(1); opacity:.5; position:relative; }
+.ach-badge.unlocked { filter:none; opacity:1; border-color:transparent; animation:achPop .5s cubic-bezier(.4,0,.2,1) forwards; }
+.ach-badge.unlocked.gold   { background:linear-gradient(135deg,#f9e08a,#f0c030); color:#6b4a00; }
+.ach-badge.unlocked.green  { background:linear-gradient(135deg,var(--sage-lt),var(--sage)); color:#fff; }
+.ach-badge.unlocked.blue   { background:linear-gradient(135deg,var(--steel-lt),var(--steel)); color:#fff; }
+.ach-badge.unlocked.purple { background:linear-gradient(135deg,#c5a8e0,#9060c0); color:#fff; }
+.ach-badge.unlocked.red    { background:linear-gradient(135deg,#f0a0a0,#d04040); color:#fff; }
+@keyframes achPop { 0%{transform:scale(.8);opacity:0;}60%{transform:scale(1.08);}100%{transform:scale(1);opacity:1;} }
+.ach-tooltip { position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); background:#1a2a32; color:#e8f0ed; font-size:11px; font-weight:400; white-space:nowrap; padding:5px 10px; border-radius:7px; pointer-events:none; opacity:0; transition:opacity .2s; z-index:10; border:1px solid rgba(255,255,255,.12); }
+.ach-tooltip::after { content:''; position:absolute; top:100%; left:50%; transform:translateX(-50%); border:5px solid transparent; border-top-color:#1a2a32; }
+.ach-badge:hover .ach-tooltip { opacity:1; }
+
+/* ── FLIP CARDS ── */
+.flip-panel { position:relative; z-index:2; margin:0 52px 28px; background:var(--cloud); border:1.5px solid rgba(107,143,168,.25); border-radius:18px; overflow:hidden; max-height:0; transition:max-height .5s cubic-bezier(.4,0,.2,1), opacity .3s; opacity:0; pointer-events:none; }
+.flip-panel.open { max-height:700px; opacity:1; pointer-events:all; }
+.flip-inner { padding:28px 32px 30px; }
+.flip-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:10px; }
+.flip-header h2 { font-family:'DM Serif Display',serif; font-size:1.4rem; color:var(--ink); }
+.flip-meta { font-size:13px; color:var(--ash); }
+.flip-scene { perspective:1000px; width:100%; max-width:520px; height:200px; margin:0 auto 20px; cursor:pointer; }
+.flip-card-inner { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .55s cubic-bezier(.4,0,.2,1); }
+.flip-scene.flipped .flip-card-inner { transform:rotateY(180deg); }
+.flip-face { position:absolute; inset:0; backface-visibility:hidden; border-radius:var(--r); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 28px; text-align:center; }
+.flip-front { background:linear-gradient(135deg,rgba(123,168,145,.12),rgba(107,143,168,.10)); border:1.5px solid rgba(123,168,145,.3); }
+.flip-back  { background:linear-gradient(135deg,rgba(62,97,120,.1),rgba(78,122,101,.08)); border:1.5px solid rgba(107,143,168,.3); transform:rotateY(180deg); }
+.flip-label { font-size:10px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--ash); margin-bottom:10px; }
+.flip-term  { font-family:'DM Serif Display',serif; font-size:1.4rem; color:var(--ink); line-height:1.3; }
+.flip-def   { font-size:14px; color:var(--slate); line-height:1.5; }
+.flip-hint  { font-size:12px; color:var(--ash); margin-top:10px; font-style:italic; }
+.flip-controls { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; }
+.flip-btn { padding:8px 20px; border-radius:99px; border:none; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all .2s; }
+.flip-btn.prev      { background:rgba(107,143,168,.15); color:var(--steel-dk); }
+.flip-btn.prev:hover{ background:var(--steel); color:#fff; }
+.flip-btn.next-fc   { background:var(--sage); color:#fff; }
+.flip-btn.next-fc:hover { background:var(--sage-dk); transform:translateY(-1px); }
+.flip-btn.shuffle-fc { background:rgba(107,143,168,.1); color:var(--steel-dk); }
+.flip-btn.shuffle-fc:hover { background:rgba(107,143,168,.25); }
+.flip-counter { font-size:12.5px; color:var(--ash); min-width:60px; text-align:center; }
+.flip-progress { height:4px; background:var(--line); border-radius:99px; overflow:hidden; margin-bottom:14px; max-width:520px; margin-left:auto; margin-right:auto; }
+.flip-prog-fill { height:100%; background:linear-gradient(90deg,var(--sage),var(--steel)); border-radius:99px; transition:width .4s; }
+
+/* ── CONFETTI ── */
+.confetti-piece { position:fixed; top:-10px; pointer-events:none; z-index:9999; animation:confettiFall linear forwards; }
+@keyframes confettiFall { 0%{transform:translateY(0) rotate(0deg) scale(1);opacity:1;}80%{opacity:1;}100%{transform:translateY(110vh) rotate(720deg) scale(.5);opacity:0;} }
+
+/* ── DARK TOGGLE ── */
+.dark-toggle { position:fixed; bottom:24px; right:24px; z-index:300; width:44px; height:44px; border-radius:50%; border:1.5px solid var(--line); background:var(--cloud); box-shadow:0 4px 18px rgba(37,48,53,.14); cursor:pointer; font-size:18px; display:flex; align-items:center; justify-content:center; transition:all .25s; }
+.dark-toggle:hover { transform:scale(1.1); }
+
+/* ── RESPONSIVE ── */
+@media(max-width:640px) {
+  header,.toolbar,.legend,main,.countdown-strip,.sandbox-banner,.study-panel,.flip-panel,.whats-next,.achievements-bar { padding-left:20px; padding-right:20px; }
+  .countdown-strip,.sandbox-banner,.study-panel,.flip-panel,.whats-next,.achievements-bar { margin-left:16px; margin-right:16px; }
+  main { padding:0 16px 80px; }
+  .q-options { grid-template-columns:1fr; }
+  .wn-card { min-width:100%; }
+  .flip-scene { height:160px; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING SCREEN -->
+<div id="loadScreen">
+  <div class="load-spinner"></div>
+  <div class="load-text" id="loadText">Loading…</div>
+  <div class="load-sub" id="loadSub">Fetching from Google Sheets</div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <h1 id="headerTitle">Loading…</h1>
+    <p id="headerSub"></p>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-meta">
+      <span>Unit Progress</span>
+      <strong id="progCount">— / — done</strong>
+    </div>
+    <div class="track"><div class="fill" id="progFill" style="width:0%"></div></div>
+  </div>
+</header>
+
+<!-- COUNTDOWN -->
+<div class="countdown-strip" id="countdownStrip">
+  <div class="cd-icon" id="unitEmoji">⏳</div>
+  <div class="cd-text">
+    <strong id="cdTitle">Unit Test</strong>
+    <span id="cdSub">Deadline for the entire unit — finish all assignments before then.</span>
+  </div>
+  <div class="cd-countdown" id="cdCountdown">
+    <div class="cd-block" id="cdDaysBlock"><span class="cd-num" id="cdDays">—</span><span class="cd-unit">days</span></div>
+    <span class="cd-sep">:</span>
+    <div class="cd-block" id="cdHrsBlock"><span class="cd-num" id="cdHrs">—</span><span class="cd-unit">hrs</span></div>
+    <span class="cd-sep">:</span>
+    <div class="cd-block" id="cdMinsBlock"><span class="cd-num" id="cdMins">—</span><span class="cd-unit">min</span></div>
+    <span class="cd-sep">:</span>
+    <div class="cd-block" id="cdSecsBlock"><span class="cd-num" id="cdSecs">—</span><span class="cd-unit">sec</span></div>
+  </div>
+</div>
+
+<!-- SANDBOX -->
+<div class="sandbox-banner">
+  <p>🧪 <strong>Practice Sandbox</strong> — mess around with HTML &amp; CSS without touching your real assignments.</p>
+  <a class="sandbox-btn" href="https://codehs.com/sandbox?ref=20" target="_blank">Open Sandbox ↗</a>
+</div>
+
+<!-- DAILY QUOTE -->
+<div class="sandbox-banner" id="quoteBar" style="background:rgba(107,143,168,.06);border-color:rgba(107,143,168,.25);">
+  <p>💬 <span id="quoteText" style="font-style:italic;color:var(--slate);"></span></p>
+</div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="done">Completed</button>
+    <button class="filter-btn" data-filter="todo">Upcoming</button>
+    <button class="filter-btn" data-filter="project">Projects &amp; Tests</button>
+    <button class="filter-btn" data-filter="stuck">🚩 Stuck</button>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <button class="study-toggle" id="flipToggle"><div class="tog-dot"></div> Flash Cards</button>
+    <button class="study-toggle" id="studyToggle"><div class="tog-dot"></div> Test Your Knowledge</button>
+  </div>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <div class="legend-item"><div class="ld ld-done"></div> Completed</div>
+  <div class="legend-item"><div class="ld ld-todo"></div> To Do — click to complete</div>
+  <div class="legend-item"><div class="ld ld-project"></div> Project</div>
+  <div class="legend-item"><div class="ld ld-test"></div> Test</div>
+</div>
+
+<!-- WHAT'S NEXT -->
+<div class="whats-next" id="whatsNext"></div>
+
+<!-- ACHIEVEMENTS -->
+<div class="achievements-bar">
+  <div class="ach-header"><h4>🏅 Achievements</h4><span id="achCount">0 / 12 unlocked</span></div>
+  <div class="ach-list" id="achList"></div>
+</div>
+
+<!-- FLIP CARDS PANEL -->
+<div class="flip-panel" id="flipPanel">
+  <div class="flip-inner">
+    <div class="flip-header">
+      <h2>Flash Cards 🃏</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="flip-meta" id="flipMeta">Card 1 of —</span>
+        <button class="flip-btn shuffle-fc" onclick="shuffleFlipCards()">⇄ Shuffle</button>
+      </div>
+    </div>
+    <div class="flip-progress"><div class="flip-prog-fill" id="flipProgFill" style="width:0%"></div></div>
+    <div class="flip-scene" id="flipScene" onclick="flipCard()">
+      <div class="flip-card-inner">
+        <div class="flip-face flip-front">
+          <div class="flip-label">TERM</div>
+          <div class="flip-term" id="flipTerm">Loading…</div>
+          <div class="flip-hint">Click to reveal definition</div>
+        </div>
+        <div class="flip-face flip-back">
+          <div class="flip-label">DEFINITION</div>
+          <div class="flip-def" id="flipDef"></div>
+        </div>
+      </div>
+    </div>
+    <div class="flip-controls">
+      <button class="flip-btn prev" onclick="prevFlip()">← Prev</button>
+      <span class="flip-counter" id="flipCounter">1 / —</span>
+      <button class="flip-btn next-fc" onclick="nextFlip()">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- STUDY PANEL -->
+<div class="study-panel" id="studyPanel">
+  <div class="study-inner">
+    <div class="study-header">
+      <div>
+        <h2>Test Your Knowledge 🎯</h2>
+        <p class="study-meta">covers all topics · <span id="quizStatusLabel">ready when you are</span></p>
+      </div>
+    </div>
+    <div id="quizArea"></div>
+  </div>
+</div>
+
+<!-- MAIN CARDS -->
+<main id="main"></main>
+
+<!-- RESOURCE MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle"></h3>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <p class="modal-sub" id="modalSub"></p>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- DARK MODE TOGGLE -->
+<button class="dark-toggle" id="darkToggle" title="Toggle dark mode">🌙</button>
+<div style="position:fixed;bottom:28px;left:24px;z-index:300;font-size:12px;color:var(--ash);font-family:'DM Sans',sans-serif;letter-spacing:.3px;">Made by Pavan</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   ▸ CONFIG — the ONLY thing you need to change when swapping units
+   ══════════════════════════════════════════════════════════════════
+   1. Paste the "Publish to web → CSV" link from your Google Sheet below.
+   2. Save and refresh. Everything else (title, colors, countdown,
+      flash cards, quiz, cheat sheet) is read from the sheet automatically.
+   ═══════════════════════════════════════════════════════════════════ */
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS-HwrDKgmEQxHXVCU-pRi4c41iiRKAVIRFWTDDuNhFrXjBbaFMa7rSDEdS4x-zK_HQxJk5LxmaxHt8/pub?gid=0&single=true&output=csv';
+/* ═══════════════════════════════════════════════════════════════════ */
+
+const APPS_SCRIPT_URL = 'https://corsproxy.io/?' + encodeURIComponent(CSV_URL);
+// Cache key is tied to the URL so swapping units never serves stale data
+const CACHE_KEY = 'unitTracker_' + btoa(CSV_URL).slice(0, 24);
+const CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+const RESET_KEY = 'resetKey_' + btoa(CSV_URL).slice(0, 24);
+
+/* ── SAFE STORAGE SHIM ──────────────────────────────────────────────────────
+   Google Sites embeds HTML in a sandboxed iframe without allow-same-origin,
+   which makes localStorage throw a DOMException.  This shim tries the real
+   localStorage first; if it's unavailable it silently falls back to an
+   in-memory store so the rest of the app never has to worry about it.
+   (Downside of the fallback: progress won't persist across page reloads when
+   running inside Google Sites — but the app will still fully work.)
+   ──────────────────────────────────────────────────────────────────────── */
+const safeStorage = (() => {
+  try {
+    localStorage.setItem('__test__', '1');
+    localStorage.removeItem('__test__');
+    return localStorage; // real localStorage is available
+  } catch (e) {
+    // Fallback: plain in-memory map that matches the localStorage API
+    const _mem = {};
+    return {
+      getItem:    k => Object.prototype.hasOwnProperty.call(_mem, k) ? _mem[k] : null,
+      setItem:    (k, v) => { _mem[k] = String(v); },
+      removeItem: k => { delete _mem[k]; },
+      clear:      () => { Object.keys(_mem).forEach(k => delete _mem[k]); },
+    };
+  }
+})();
+
+function checkResetKey(rows) {
+  // Read reset key from header row (row 0), col Z (index 25)
+  // To wipe everyone's progress: just change this cell in your Google Sheet
+  const sheetKey = String(rows[0] && rows[0][25] ? rows[0][25] : '').trim();
+  if (!sheetKey) return;
+  const savedKey = safeStorage.getItem(RESET_KEY);
+  if (savedKey !== sheetKey) {
+    safeStorage.removeItem('doneStates_v1');
+    safeStorage.removeItem('stuckFlags_v1');
+    safeStorage.removeItem('priorities_v1');
+    safeStorage.removeItem('cardNotes_v1');
+    safeStorage.setItem(RESET_KEY, sheetKey);
+  }
+}
+
+/* ── CSV PARSER (handles quoted cells with commas) ── */
+function parseCSV(text) {
+  const rows = [];
+  const lines = text.split('\n');
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cells = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === ',' && !inQ) {
+        cells.push(cur.trim()); cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cells.push(cur.trim());
+    rows.push(cells);
+  }
+  return rows;
+}
+
+/* ── APPLY COLORS FROM SHEET ── */
+function applyColors(rows) {
+  const root = document.documentElement;
+
+  // Pass 1: apply any CSS var that starts with '--' exactly as named in the sheet.
+  // This lets each unit define its own palette (--ocean, --ice, --sage, etc.)
+  // and they'll be available as custom properties on :root.
+  for (const row of rows) {
+    const varName = String(row[13]||'').trim();
+    const hex     = String(row[14]||'').trim();
+    if (varName && varName.startsWith('--') && hex && hex.startsWith('#')) {
+      root.style.setProperty(varName, hex);
+    }
+  }
+
+  // Pass 2: build a flat map of varName→hex so we can remap to the
+  // app's structural color roles below.
+  const vm = {};
+  for (const row of rows) {
+    const varName = String(row[13]||'').trim();
+    const hex     = String(row[14]||'').trim();
+    if (varName && varName.startsWith('--') && hex && hex.startsWith('#')) {
+      vm[varName] = hex;
+    }
+  }
+
+  // Pass 3: map unit-specific palette → app structural roles.
+  // The sheet can use any naming convention; we translate here.
+  // Each entry: [ unit-specific var, fallback unit var, app role var ]
+  const remap = [
+    // Primary accent (sage in Unit 13 → ocean in Unit 17, etc.)
+    ['--primary',    '--ocean',    '--sage'],
+    ['--primary-lt', '--ocean-lt', '--sage-lt'],
+    ['--primary-dk', '--ocean-dk', '--sage-dk'],
+    // Secondary accent (steel / ice)
+    ['--secondary',    '--secondary', '--steel'],
+    ['--secondary-lt', '--ice-lt',    '--steel-lt'],
+    ['--secondary-dk', '--ice-dk',    '--steel-dk'],
+    // Neutrals
+    ['--text',       '--midnight', '--ink'],
+    ['--muted',      '--storm',    '--ash'],
+    ['--subtle',     '--frost',    '--mist'],
+    // Accent overrides
+    ['--danger',     '--berry',    null],
+    ['--danger-dk',  '--berry-dk', null],
+    ['--warning',    '--sunset',   null],
+    ['--gold',       '--gold',     null],
+  ];
+
+  for (const [alias, unitSpecific, appRole] of remap) {
+    // prefer alias → unit-specific var → skip
+    const hex = vm[alias] || vm[unitSpecific];
+    if (hex && appRole) root.style.setProperty(appRole, hex);
+  }
+
+  // Direct overrides for roles that match the app var names exactly
+  // (units that already use --sage, --steel, etc. work with zero extra config)
+  const direct = ['--sage','--sage-lt','--sage-dk','--steel','--steel-lt','--steel-dk',
+                   '--ink','--ash','--mist','--cloud','--slate'];
+  for (const v of direct) {
+    if (vm[v]) root.style.setProperty(v, vm[v]);
+  }
+}
+
+/* ── FORMAT CODE (sheet strips newlines — restore them) ── */
+function formatCode(raw) {
+  if (!raw) return '';
+  // Already has newlines? Keep as-is
+  if (raw.includes('\n')) return raw;
+
+  let s = raw.trim();
+
+  // ── HTML: insert newlines around tags ──
+  if (s.includes('<') && s.includes('>')) {
+    s = s
+      // newline before every opening tag (except inline ones)
+      .replace(/></g, '>\n<')
+      // indent children inside a parent
+      .replace(/(<(html|head|body|ul|ol|table|tr|div|section|nav|main|article|form)\b[^>]*>)\s*/gi, '$1\n  ')
+      // closing tags on their own line
+      .replace(/\s*(<\/(html|head|body|ul|ol|table|tr|div|section|nav|main|article|form)>)/gi, '\n$1')
+      // self-closing / void elements
+      .replace(/(<(img|input|br|hr|link|meta)\b[^>]*>)/gi, '$1\n')
+      // indent li, th, td, title, p, h1-h6, script, style
+      .replace(/<(li|th|td|title|p|h[1-6]|script|style|link|meta)\b/gi, '  <$1')
+      // clean up excess spaces/blank lines
+      .replace(/\n\s*\n/g, '\n')
+      .trim();
+    return s;
+  }
+
+  // ── CSS: insert newlines around { ; } ──
+  if (s.includes('{') && s.includes('}')) {
+    s = s
+      .replace(/\s*\{\s*/g, ' {\n  ')
+      .replace(/;\s*/g, ';\n  ')
+      .replace(/\s*\}\s*/g, '\n}\n')
+      .replace(/\n\s*\n/g, '\n')
+      .trim();
+    return s;
+  }
+
+  // ── JS/other: split on semicolons if long single line ──
+  if (!s.includes('\n') && s.length > 60) {
+    s = s
+      .replace(/;\s*/g, ';\n')
+      .replace(/\{\s*/g, '{\n  ')
+      .replace(/\s*\}/g, '\n}')
+      .trim();
+  }
+
+  return s;
+}
+
+/* ── PARSE ALL DATA FROM ROWS ── */
+function parseData(rows) {
+  const assignments = [];
+  const quizQuestions = [];
+  const flashCards = [];
+  const resources = {};
+  let unitName = '', unitSubtitle = '', unitEmoji = '📚', unitClass = '', testDate = null, testLabel = '';
+
+  // Normalize a cell value — handles Date objects from Apps Script, booleans, numbers
+  function cell(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'string' && val.match(/^\d{4}-\d{2}-\d{2}T/)) {
+      const d = new Date(val);
+      return d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', timeZone:'UTC' });
+    }
+    if (typeof val === 'boolean') return val ? 'true' : 'false';
+    return String(val).trim();
+  }
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Skip header row (row 0)
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+
+    // ── ASSIGNMENTS (cols A-F = 0-5) ──
+    if (r[0] && r[1] && r[2]) {
+      const dateStr = cell(r[0]);
+      const name    = cell(r[1]);
+      const unit    = cell(r[2]);
+      const status  = cell(r[3]);
+      const special = cell(r[4]);
+      const link    = cell(r[5]);
+
+      // detect unit name from first assignment
+      if (!unitName && unit) {
+        unitName = unit; // e.g. "Unit 15"
+      }
+
+      // type detection from name
+      const nameLower = name.toLowerCase();
+      let type = 'lesson';
+      if (nameLower.includes('project')) type = 'project';
+      if (nameLower.includes('test') || nameLower.includes('exam')) type = 'test';
+
+      // done = TRUE or checkmark emoji or "yes"
+      // Apps Script sends boolean TRUE for checked checkboxes
+      const doneRaw = (typeof r[3] === 'boolean') ? r[3] : status.toLowerCase();
+      const done = doneRaw === true || doneRaw === 'true' || doneRaw === 'yes' || doneRaw === '✅' || doneRaw.includes('true');
+
+      assignments.push({ date:dateStr, name, type, done, special, link });
+
+      // track test date for countdown
+      if (type === 'test' && !testDate) {
+        testDate = dateStr;
+        testLabel = name;
+      }
+    }
+
+    // ── QUIZ (cols H-L = 7-11) ──
+    const topic  = cell(r[7]).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const qtext  = cell(r[8]).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const opts   = cell(r[9]);   // semicolon-separated options
+    const qexpl  = cell(r[10]).replace(/</g,'&lt;').replace(/>/g,'&gt;');  // quick explanation
+
+    if (topic && qtext && opts) {
+      // Parse semicolon-separated options
+      let optArr = [];
+      // Split on ; but not when inside { } (to avoid breaking CSS examples)
+      if (opts.includes(';')) {
+        let depth = 0, cur = '', parts = [];
+        for (const ch of opts) {
+          if (ch === '{') { depth++; cur += ch; }
+          else if (ch === '}') { depth--; cur += ch; }
+          else if (ch === ';' && depth === 0) { parts.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        if (cur.trim()) parts.push(cur.trim());
+        optArr = parts.filter(Boolean);
+      } else if (opts.includes('|')) {
+        optArr = opts.split('|').map(s=>s.trim()).filter(Boolean);
+      } else {
+        optArr = opts.split(',').map(s=>s.trim()).filter(Boolean);
+      }
+
+      const correctText = cell(r[11]);
+      let correctIdx = 0;
+      if (correctText) {
+        const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+        let ci = optArr.findIndex(o => norm(o) === norm(correctText));
+        if (ci === -1) ci = optArr.findIndex(o => norm(o).includes(norm(correctText)) || norm(correctText).includes(norm(o)));
+        if (ci !== -1) correctIdx = ci;
+      }
+      const explanation = qexpl || '';
+
+      if (optArr.length >= 2) {
+        quizQuestions.push({ topic, q:qtext, opts:optArr, correct:correctIdx, explain:explanation });
+      }
+    }
+
+    // ── FLASH CARDS (cols X-Y = 23-24, "Table5" in sheet) ──
+    const term = cell(r[23]);
+    const def  = cell(r[24]);
+    // Skip header row where term is literally "Term"
+    if (term && def && term.toLowerCase() !== 'term') {
+      flashCards.push({ term, def });
+    }
+
+    // ── CHEAT SHEET (cols R-U = 17-20) ──
+    // Section Title, Sub-Heading, Example Code, Quick Tip
+    const secTitle = cell(r[18]);
+    const subHead  = cell(r[19]);
+    const exCode   = cell(r[20]);
+    const qTip     = cell(r[21]);
+    if (secTitle) {
+      if (!resources[secTitle]) {
+        resources[secTitle] = { title:secTitle, sub:subHead, blocks:[], tip:qTip };
+      }
+      if (exCode) {
+        resources[secTitle].blocks.push({ label:subHead, code:formatCode(exCode) });
+      }
+      if (qTip) resources[secTitle].tip = qTip;
+    }
+
+    // ── UNIT INFO from colors block (col M row 1 area has category like "Greens (Prima" ──
+    // Unit name already grabbed from assignments above
+    // Emoji: look for a row with just an emoji in col N area or a dedicated emoji col
+  }
+
+  // Build unit subtitle from first/last assignment dates + detected platform
+  if (assignments.length) {
+    const first = assignments[0].date;
+    const last  = assignments[assignments.length-1].date;
+    // Detect platform from the first link that has one
+    let platform = 'CodeHS'; // sensible default
+    for (const a of assignments) {
+      if (!a.link) continue;
+      const lk = a.link.toLowerCase();
+      if (lk.includes('codehs'))      { platform = 'CodeHS';    break; }
+      if (lk.includes('replit'))      { platform = 'Replit';    break; }
+      if (lk.includes('classroom'))   { platform = 'Google Classroom'; break; }
+      if (lk.includes('schoology'))   { platform = 'Schoology'; break; }
+      if (lk.includes('khan'))        { platform = 'Khan Academy'; break; }
+      if (lk.includes('code.org'))    { platform = 'Code.org';  break; }
+      break; // use first link found even if unrecognized
+    }
+    unitSubtitle = `${platform} · ${first} – ${last} · Coppell ISD`;
+  }
+
+  return { assignments, quizQuestions, flashCards, resources, unitName, unitSubtitle, unitEmoji, testDate, testLabel };
+}
+
+/* ── DATE HELPERS ── */
+function todayDate() {
+  const parts = new Intl.DateTimeFormat('en-US', { year:'numeric', month:'2-digit', day:'2-digit', timeZone:'America/Chicago' }).formatToParts(new Date());
+  const p = {};
+  parts.forEach(x => p[x.type] = x.value);
+  return new Date(parseInt(p.year), parseInt(p.month)-1, parseInt(p.day), 12);
+}
+
+function parseAssignmentDate(dateStr) {
+  // Parse "Mon, Feb 16" into a local-noon Date
+  if (!dateStr) return null;
+  const months = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  const m = dateStr.match(/(\w+),?\s+(\w+)\s+(\d+)/);
+  if (!m) return null;
+  const month = months[m[2]];
+  const day   = parseInt(m[3]);
+  const year  = new Date().getFullYear();
+  // Handle year rollover
+  const now = todayDate();
+  let d = new Date(year, month, day, 12);
+  if (d < new Date(year, 0, 1) && now > new Date(year, 6, 1)) d = new Date(year+1, month, day, 12);
+  return d;
+}
+
+function isToday(dateStr)  { const d = parseAssignmentDate(dateStr); const t = todayDate(); return d && d.getFullYear()===t.getFullYear() && d.getMonth()===t.getMonth() && d.getDate()===t.getDate(); }
+function isPast(dateStr)   { const d = parseAssignmentDate(dateStr); const t = todayDate(); return d && (d.getFullYear()<t.getFullYear() || (d.getFullYear()===t.getFullYear() && (d.getMonth()<t.getMonth() || (d.getMonth()===t.getMonth() && d.getDate()<t.getDate())))); }
+function isFuture(dateStr) { const d = parseAssignmentDate(dateStr); const t = todayDate(); return d && (d.getFullYear()>t.getFullYear() || (d.getFullYear()===t.getFullYear() && (d.getMonth()>t.getMonth() || (d.getMonth()===t.getMonth() && d.getDate()>t.getDate())))); }
+
+/* ── STATE (populated after sheet load) ── */
+let assignments = [], quizQuestions = [], flashCards = [], resources = {};
+let doneCount = 0, total = 0;
+let quizActive = false, currentQ = 0, score = 0, answered = false, shuffledQ = [], topicResults = {};
+let currentFilter = 'all';
+const priorities = {}, stuckFlags = new Set(), cardNotes = {};
+let sessionCompleted = 0, sessionCheatSheets = new Set(), undoneThisSession = new Set(), quizTaken = 0, highScoreCount = 0;
+const unlockedAch = new Set();
+let flipCards = [], flipIndex = 0, flipOrder = [], isFlipped = false;
+let testDateStr = '', testLabel = '';
+
+/* ── INIT ── */
+async function init() {
+  const loadText = document.getElementById('loadText');
+  const loadSub  = document.getElementById('loadSub');
+
+  // 1. Try localStorage cache first — renders instantly
+  try {
+    const cached = safeStorage.getItem(CACHE_KEY);
+    if (cached) {
+      const { ts, rows } = JSON.parse(cached);
+      if (Date.now() - ts < CACHE_TTL) {
+        loadSub.textContent = 'Loading from cache…';
+        applyColors(rows);
+        renderAll(parseData(rows));
+        document.getElementById('loadScreen').classList.add('hidden');
+        // Refresh in background silently
+        fetchFromScript().then(rows => {
+          if (rows) { checkResetKey(rows); applyColors(rows); renderAll(parseData(rows)); }
+        }).catch(()=>{});
+        return;
+      }
+    }
+  } catch(e) {}
+
+  // 2. No cache — fetch fresh from Apps Script
+  loadSub.textContent = 'Fetching from Google Sheets…';
+  try {
+    const rows = await fetchFromScript();
+    checkResetKey(rows);
+    applyColors(rows);
+    renderAll(parseData(rows));
+    document.getElementById('loadScreen').classList.add('hidden');
+  } catch(e) {
+    console.error(e);
+    loadText.textContent = '⚠️ Could not load';
+    loadSub.textContent  = 'Check your connection and refresh';
+    document.querySelector('.load-spinner').style.display = 'none';
+  }
+}
+
+async function fetchFromScript() {
+  const resp = await fetch(APPS_SCRIPT_URL);
+  if (!resp.ok) throw new Error('CSV fetch failed: ' + resp.status);
+  const text = await resp.text();
+  console.log('RAW CSV first 500 chars:', text.substring(0, 500));
+  const rows = parseCSV(text);
+  console.log('PARSED rows[0]:', rows[0]);
+  console.log('PARSED rows[1]:', rows[1]);
+  console.log('Total rows:', rows.length);
+  try { safeStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), rows })); } catch(e) {}
+  return rows;
+}
+
+/* ── RENDER ALL (called after data is ready) ── */
+function renderAll(data) {
+  assignments     = data.assignments;
+  quizQuestions   = data.quizQuestions;
+  flashCards      = data.flashCards;
+  resources       = data.resources;
+  testDateStr     = data.testDate || '';
+  testLabel       = data.testLabel || 'Unit Test';
+
+  // Auto-complete past assignments
+  assignments.forEach(a => { if (isPast(a.date) && !a.done) a.done = true; });
+  // Restore any manually marked done/undone states
+  loadDoneStates();
+  loadExtras();
+  doneCount = assignments.filter(a=>a.done).length;
+  total = assignments.length;
+
+  // Header — fully derived from sheet data, no hardcoding
+  const subjectName = guessSubject(Object.keys(resources), data.unitName);
+  const detectedEmoji = guessEmoji(subjectName);
+  const unitNum = data.unitName || 'Unit';
+  document.getElementById('headerTitle').innerHTML = `${unitNum} — <em>${subjectName}</em>`;
+  document.getElementById('headerSub').textContent  = data.unitSubtitle;
+  document.title = `${data.unitName} Tracker`;
+
+  // Countdown
+  document.getElementById('cdTitle').textContent      = `${testLabel} — ${testDateStr}`;
+  document.getElementById('unitEmoji').textContent    = detectedEmoji;
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
+
+  // Flash cards
+  flipCards = data.flashCards || [];
+  flipOrder = [...Array(flipCards.length).keys()];
+  document.getElementById('flipMeta').textContent    = `Card 1 of ${flipCards.length}`;
+  document.getElementById('flipCounter').textContent = `1 / ${flipCards.length}`;
+
+  // Render UI
+
+  renderCards('all');
+  renderWhatsNext();
+  renderAchievements();
+  updateProgress();
+}
+
+function guessEmoji(subject) {
+  const s = (subject || '').toLowerCase();
+  if (s.includes('bootstrap'))  return '🎨';
+  if (s.includes('python'))     return '🐍';
+  if (s.includes('javascript')) return '⚡';
+  if (s.includes('react'))      return '⚛️';
+  if (s.includes('sql'))        return '🗄️';
+  if (s.includes('java'))       return '☕';
+  if (s.includes('web'))        return '🌐';
+  return '📚';
+}
+
+function guessSubject(keys, unitName) {
+  // 1. Check the unit name itself first
+  const uLow = (unitName || '').toLowerCase();
+  if (uLow.includes('bootstrap'))                        return 'Bootstrap';
+  if (uLow.includes('python'))                           return 'Python';
+  if (uLow.includes('javascript') || uLow.includes(' js')) return 'JavaScript';
+  if (uLow.includes('react'))                            return 'React';
+  if (uLow.includes('sql'))                              return 'SQL';
+  if (uLow.includes('java'))                             return 'Java';
+
+  // 2. Scan cheat-sheet section titles
+  const all = keys.join(' ').toLowerCase();
+  if (all.includes('bootstrap'))                         return 'Bootstrap';
+  if (all.includes('python'))                            return 'Python';
+  if (all.includes('javascript') || all.includes(' js ')) return 'JavaScript';
+  if (all.includes('react'))                             return 'React';
+  if (all.includes('sql'))                               return 'SQL';
+  if (all.includes('html') || all.includes('css'))       return 'Web Dev';
+  if (all.includes('java'))                              return 'Java';
+
+  // 3. Fallback: first section title
+  return keys[0] || 'CS';
+}
+
+/* ── PROGRESS ── */
+function updateProgress() {
+  const pct = total ? (doneCount/total)*100 : 0;
+  document.getElementById('progFill').style.width = pct+'%';
+  document.getElementById('progCount').textContent = `${doneCount} / ${total} done`;
+}
+
+/* ── COUNTDOWN ── */
+function updateCountdown() {
+  const daysEl  = document.getElementById('cdDays');
+  const hrsEl   = document.getElementById('cdHrs');
+  const minsEl  = document.getElementById('cdMins');
+  const secsEl  = document.getElementById('cdSecs');
+  const subEl   = document.getElementById('cdSub');
+  const daysBlk = document.getElementById('cdDaysBlock');
+  const hrsBlk  = document.getElementById('cdHrsBlock');
+  const minsBlk = document.getElementById('cdMinsBlock');
+  const secsBlk = document.getElementById('cdSecsBlock');
+  const cdEl    = document.getElementById('cdCountdown');
+  if (!testDateStr || !daysEl) return;
+  const td = parseAssignmentDate(testDateStr);
+  if (!td) return;
+  const testDateTime = new Date(td.getFullYear(), td.getMonth(), td.getDate(), 8, 0, 0);
+  const diff = testDateTime - new Date();
+  if (diff <= 0) {
+    cdEl.innerHTML = '<div class="cd-done">🎉 Test Day!</div>';
+    if (subEl) subEl.textContent = "Good luck \u2014 you've got this!";
+    return;
+  }
+  const days = Math.floor(diff/(1000*60*60*24));
+  const hrs  = Math.floor((diff%(1000*60*60*24))/(1000*60*60));
+  const mins = Math.floor((diff%(1000*60*60))/(1000*60));
+  const secs = Math.floor((diff%(1000*60))/1000);
+  daysEl.textContent = String(days).padStart(2,'0');
+  hrsEl.textContent  = String(hrs).padStart(2,'0');
+  minsEl.textContent = String(mins).padStart(2,'0');
+  if (secsEl) secsEl.textContent = String(secs).padStart(2,'0');
+  // urgent styling: red if <= 1 day
+  [daysBlk, hrsBlk, minsBlk, secsBlk].forEach(b => b && b.classList.toggle('urgent', days < 1));
+  if (subEl) {
+    if (days === 0) subEl.textContent = `Less than a day left — wrap it up!`;
+    else if (days === 1) subEl.textContent = 'Tomorrow is the test — almost there!';
+    else subEl.textContent = `${days} days until the test — keep it up!`;
+  }
+}
+
+/* ── WEEK GROUPING ── */
+function getWeekLabel(dateStr) {
+  const d = parseAssignmentDate(dateStr);
+  if (!d) return 'Other';
+  // Find Monday of that week
+  const day = d.getDay(); // 0=Sun
+  const monday = new Date(d);
+  monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+  return `Week of ${monday.toLocaleDateString('en-US',{month:'short', day:'numeric'})}`;
+}
+
+function groupByWeek(list) {
+  const map = {};
+  const order = [];
+  list.forEach(a => {
+    const wk = getWeekLabel(a.date);
+    if (!map[wk]) { map[wk] = []; order.push(wk); }
+    map[wk].push(a);
+  });
+  return { map, order };
+}
+
+/* ── RENDER CARDS ── */
+function renderCards(filter) {
+  currentFilter = filter;
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+  const visible = assignments.filter(a => {
+    if (filter==='done')    return a.done;
+    if (filter==='todo')    return !a.done;
+    if (filter==='project') return a.type==='project'||a.type==='test';
+    if (filter==='stuck')   return stuckFlags.has(assignments.indexOf(a));
+    return true;
+  });
+
+  if (!visible.length) {
+    main.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--ash);font-style:italic;">No assignments match this filter.</div>`;
+    return;
+  }
+
+  const { map, order } = groupByWeek(visible);
+  order.forEach(week => {
+    const items = map[week];
+    if (!items.length) return;
+    const group = document.createElement('div');
+    group.className = 'week-group';
+
+    // Determine week status
+    const allDone = items.every(a=>a.done);
+    const anyToday = items.some(a=>isToday(a.date));
+    const weekTag = allDone ? 'done' : anyToday ? 'active' : 'upcoming';
+    const weekLabel = allDone ? 'Completed' : anyToday ? 'Active' : 'Upcoming';
+
+    group.innerHTML = `<div class="week-header"><span class="week-label">${week}</span><span class="week-tag tag-${weekTag}">${weekLabel}</span></div>`;
+
+    const grid = document.createElement('div');
+    grid.className = 'cards-grid';
+
+    items.forEach(a => {
+      const idx = assignments.indexOf(a);
+      const card = document.createElement('div');
+      const isStuck = stuckFlags.has(idx);
+      const cls = ['card',
+        a.done?'done':'',
+        a.type==='project'?'is-project':'',
+        a.type==='test'?'is-test':'',
+        isToday(a.date)?'is-today':'',
+        isPast(a.date)&&!a.done?'is-overdue':'',
+        isFuture(a.date)?'is-future':'',
+        isStuck?'is-stuck-card':'',
+      ].filter(Boolean).join(' ');
+      card.className = cls;
+      card.dataset.idx = idx;
+
+      const badge = a.done
+        ? `<span class="badge badge-done" title="Click to undo" onclick="markUndone(${idx},this)">✓ Done</span>`
+        : a.type==='project'
+          ? `<span class="badge badge-project" title="Click to mark complete" onclick="markDone(${idx},this)">Project ↗</span>`
+          : a.type==='test'
+            ? `<span class="badge badge-test">Test</span>`
+            : `<span class="badge badge-todo" title="Click to mark complete" onclick="markDone(${idx},this)">To Do ↗</span>`;
+
+      const pLevel = priorities[idx]||'none';
+      const pDotCls = pLevel!=='none'?`p-dot-${pLevel}`:'p-dot-none';
+      const stuckBtn = `<button class="stuck-btn ${isStuck?'is-stuck':''}" onclick="toggleStuck(${idx})" title="${isStuck?'Unstuck':'Mark stuck'}">🚩</button>`;
+      const noteVal = cardNotes[idx]||'';
+
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-date">${a.date}${isToday(a.date)?` <span class="today-dot">TODAY</span>`:''}</span>
+          ${badge}
+        </div>
+        <div class="card-title">${a.name}</div>
+        ${a.special?`<div class="card-special">${a.special}</div>`:''}
+        ${isStuck?`<div class="stuck-banner">🚩 Need help with this</div>`:''}
+        <div>
+          <button class="notes-toggle ${noteVal?'has-note':''}" id="notetog-${idx}" onclick="toggleNotes(${idx})">${noteVal?'📝':'+'}  ${noteVal?'Note':'Add note'}</button>
+          <div class="notes-area" id="notesarea-${idx}">
+            <textarea class="notes-textarea" id="notetxt-${idx}" placeholder="e.g. need to ask teacher, redo this part…" oninput="saveNote(${idx},this.value)">${noteVal}</textarea>
+          </div>
+        </div>
+        <div class="card-footer">
+          <div class="card-footer-row">
+            ${a.link?`<div class="card-link"><a href="${a.link}" target="_blank">Open Assignment</a></div>`:`<div class="card-link"><span class="coming-soon">No link yet</span></div>`}
+            <div class="card-actions">
+              ${stuckBtn}
+              <div class="priority-dot ${pDotCls}" id="pdot-${idx}"></div>
+              <button class="priority-btn ${pLevel!=='none'?'p-'+pLevel:''}" id="pflag-${idx}" onclick="cyclePriority(${idx})" title="Priority">⚑</button>
+            </div>
+          </div>
+          <button class="res-btn" onclick="openResource('${a.name.replace(/'/g,"\'")}')">📖 Cheat Sheet</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+    group.appendChild(grid);
+    main.appendChild(group);
+  });
+}
+
+function saveDoneStates() {
+  try { safeStorage.setItem('doneStates_v1', JSON.stringify([...assignments.map(a=>a.done)])); } catch(e) {}
+}
+function loadDoneStates() {
+  try {
+    const saved = JSON.parse(safeStorage.getItem('doneStates_v1') || '[]');
+    saved.forEach((done, i) => { if (assignments[i]) assignments[i].done = done; });
+  } catch(e) {}
+}
+function saveExtras() {
+  try {
+    safeStorage.setItem('stuckFlags_v1', JSON.stringify([...stuckFlags]));
+    safeStorage.setItem('cardNotes_v1', JSON.stringify(cardNotes));
+    safeStorage.setItem('priorities_v1', JSON.stringify(priorities));
+    safeStorage.setItem('achievements_v1', JSON.stringify([...unlockedAch]));
+  } catch(e) {}
+}
+function loadExtras() {
+  try {
+    const sf = JSON.parse(safeStorage.getItem('stuckFlags_v1') || '[]');
+    sf.forEach(i => stuckFlags.add(i));
+    const cn = JSON.parse(safeStorage.getItem('cardNotes_v1') || '{}');
+    Object.assign(cardNotes, cn);
+    const pr = JSON.parse(safeStorage.getItem('priorities_v1') || '{}');
+    Object.assign(priorities, pr);
+    const ach = JSON.parse(safeStorage.getItem('achievements_v1') || '[]');
+    ach.forEach(id => unlockedAch.add(id));
+  } catch(e) {}
+}
+
+/* ── MARK DONE / UNDONE ── */
+function markDone(idx, badgeEl) {
+  if (assignments[idx].done) return;
+  assignments[idx].done = true; doneCount++;
+  updateProgress();
+  saveDoneStates();
+  const card = badgeEl.closest('.card');
+  card.classList.add('done','just-completed');
+  badgeEl.className='badge badge-done'; badgeEl.textContent='✓ Done'; badgeEl.title='Click to undo';
+  badgeEl.onclick = ()=>markUndone(idx,badgeEl);
+  setTimeout(()=>card.classList.remove('just-completed'),600);
+  // achievements
+  const wasUndone = undoneThisSession.has(idx);
+  sessionCompleted++;
+  if (isFuture(assignments[idx].date)) unlockAchievement('early_bird');
+  if (wasUndone) unlockAchievement('comeback_kid');
+  if (new Date().getHours() >= 21) unlockAchievement('night_owl');
+  if (sessionCompleted === 1) unlockAchievement('first_step');
+  checkAchievements();
+  renderWhatsNext();
+  if (doneCount===total) launchConfetti();
+}
+
+function markUndone(idx, badgeEl) {
+  const a = assignments[idx];
+  if (!a.done) return;
+  a.done=false; doneCount--;
+  updateProgress();
+  saveDoneStates();
+  undoneThisSession.add(idx);
+  const card = badgeEl.closest('.card');
+  card.classList.remove('done');
+  if (a.type==='project') {
+    badgeEl.className='badge badge-project'; badgeEl.textContent='Project ↗';
+  } else {
+    badgeEl.className='badge badge-todo'; badgeEl.textContent='To Do ↗';
+  }
+  badgeEl.title='Click to mark complete';
+  badgeEl.onclick=()=>markDone(idx,badgeEl);
+  renderWhatsNext();
+}
+
+/* ── RESOURCE MODAL ── */
+function openResource(key) {
+  const r = resources[key];
+  if (!r) { 
+    // Show generic message if no cheat sheet
+    document.getElementById('modalTitle').textContent = key;
+    document.getElementById('modalSub').textContent = 'No cheat sheet available for this assignment.';
+    document.getElementById('modalBody').innerHTML = '';
+    document.getElementById('modalOverlay').classList.add('open');
+    return;
+  }
+  document.getElementById('modalTitle').textContent = r.title||key;
+  document.getElementById('modalSub').textContent = r.sub||'';
+  function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  let body = (r.blocks||[]).map(b=>`<div class="code-block"><span class="blk-label">${escHtml(b.label)}</span><code>${escHtml(b.code)}</code></div>`).join('');
+  if (r.tip) body += `<div class="tip-box">${escHtml(r.tip)}</div>`;
+  document.getElementById('modalBody').innerHTML = body;
+  document.getElementById('modalOverlay').classList.add('open');
+  sessionCheatSheets.add(key);
+  checkAchievements();
+}
+document.getElementById('modalClose').onclick = ()=>document.getElementById('modalOverlay').classList.remove('open');
+document.getElementById('modalOverlay').addEventListener('click', e=>{ if(e.target===document.getElementById('modalOverlay')) document.getElementById('modalOverlay').classList.remove('open'); });
+
+/* ── WHAT'S NEXT ── */
+function renderWhatsNext() {
+  const panel = document.getElementById('whatsNext');
+  const upcoming = assignments.filter(a=>!a.done&&(isToday(a.date)||isFuture(a.date))).slice(0,3);
+  if (!upcoming.length) {
+    panel.innerHTML=`<div class="wn-title">🎉 What's Next</div><span class="wn-empty">All done! Nothing left to complete.</span>`;
+    return;
+  }
+  const cards = upcoming.map(a=>{
+    const today=isToday(a.date);
+    const typeLabel=a.type==='project'?'📁 Project':a.type==='test'?'📝 Test':'📖 Lesson';
+    return `<div class="wn-card ${today?'wn-today':''}"><span class="wn-date">${today?'🔴 Today':a.date}</span><span class="wn-name">${a.name}</span><span class="wn-type">${typeLabel}</span></div>`;
+  }).join('');
+  panel.innerHTML=`<div style="min-width:100px"><p class="wn-title">🔭 What's Next</p></div><div class="wn-items">${cards}</div>`;
+}
+
+/* ── STUCK / PRIORITY / NOTES ── */
+function toggleStuck(idx) {
+  stuckFlags.has(idx)?stuckFlags.delete(idx):stuckFlags.add(idx);
+  saveExtras();
+  renderCards(currentFilter);
+}
+const PRIORITY_CYCLE=['none','high','medium','low'];
+function cyclePriority(idx) {
+  const cur=priorities[idx]||'none';
+  const next=PRIORITY_CYCLE[(PRIORITY_CYCLE.indexOf(cur)+1)%PRIORITY_CYCLE.length];
+  priorities[idx]=next;
+  saveExtras();
+  const btn=document.getElementById('pflag-'+idx);
+  const dot=document.getElementById('pdot-'+idx);
+  if(btn){btn.className='priority-btn'+(next!=='none'?' p-'+next:''); btn.title=next==='none'?'Priority':next+' priority';}
+  if(dot){dot.className='priority-dot'+(next!=='none'?' p-dot-'+next:' p-dot-none');}
+}
+function toggleNotes(idx) {
+  const area=document.getElementById('notesarea-'+idx);
+  if(!area)return;
+  area.classList.toggle('open');
+  if(area.classList.contains('open')) document.getElementById('notetxt-'+idx)?.focus();
+}
+function saveNote(idx,val) {
+  cardNotes[idx]=val;
+  saveExtras();
+  const tog=document.getElementById('notetog-'+idx);
+  if(tog){tog.className='notes-toggle'+(val?' has-note':''); tog.innerHTML=(val?'📝':'+')+'  '+(val?'Note':'Add note');}
+}
+
+function resetProgress() {
+  // confirm() is blocked in sandboxed iframes (e.g. Google Sites).
+  // We do a double-click / two-invocation guard instead:
+  // first call shows a toast asking the user to press Shift+R again to confirm.
+  if (!resetProgress._armed) {
+    resetProgress._armed = true;
+    setTimeout(() => { resetProgress._armed = false; }, 4000);
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:400;background:var(--cloud);border:1.5px solid rgba(176,74,74,.4);border-radius:12px;padding:12px 20px;font-family:"DM Sans",sans-serif;font-size:13px;color:#a04040;font-weight:600;box-shadow:0 6px 24px rgba(37,48,53,.15);white-space:nowrap;';
+    t.textContent = '⚠️ Press Shift+R again within 4 s to confirm reset';
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4000);
+    return;
+  }
+  resetProgress._armed = false;
+  safeStorage.removeItem('doneStates_v1');
+  safeStorage.removeItem('stuckFlags_v1');
+  safeStorage.removeItem('priorities_v1');
+  assignments.forEach(a => { a.done = isPast(a.date); });
+  stuckFlags.clear();
+  Object.keys(priorities).forEach(k => delete priorities[k]);
+  doneCount = assignments.filter(a => a.done).length;
+  updateProgress();
+  renderCards(currentFilter);
+  renderWhatsNext();
+}
+// Secret shortcut: Shift+R to reset progress
+document.addEventListener('keydown', e => {
+  if (e.shiftKey && e.key === 'R') resetProgress();
+});
+
+/* ── DAILY QUOTE ── */
+const QUOTES = [
+  "The secret of getting ahead is getting started. — Mark Twain",
+  "It always seems impossible until it's done. — Nelson Mandela",
+  "Don't watch the clock; do what it does. Keep going. — Sam Levenson",
+  "You don't have to be great to start, but you have to start to be great.",
+  "Success is the sum of small efforts repeated day in and day out.",
+  "The expert in anything was once a beginner.",
+  "Push yourself, because no one else is going to do it for you.",
+  "Great things never come from comfort zones.",
+  "Dream it. Wish it. Do it.",
+  "Little by little, a little becomes a lot.",
+  "You are capable of more than you know.",
+  "Hard work beats talent when talent doesn't work hard.",
+  "Believe you can and you're halfway there. — Theodore Roosevelt",
+  "The only way to do great work is to love what you do. — Steve Jobs",
+  "Code is like humor. When you have to explain it, it's bad. — Cory House",
+  "First, solve the problem. Then, write the code. — John Johnson",
+  "Programs must be written for people to read. — Harold Abelson",
+  "The best error message is the one that never shows up.",
+  "Simplicity is the soul of efficiency. — Austin Freeman",
+  "Every line of code you write is practice for the next.",
+];
+(function renderQuote() {
+  const el = document.getElementById('quoteText');
+  if (!el) return;
+  const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+  el.textContent = QUOTES[dayOfYear % QUOTES.length];
+})();
+
+/* ── QUIZ ── */
+document.getElementById('studyToggle').addEventListener('click',()=>{
+  quizActive=!quizActive;
+  const toggle=document.getElementById('studyToggle');
+  const panel=document.getElementById('studyPanel');
+  toggle.classList.toggle('active',quizActive);
+  panel.classList.toggle('open',quizActive);
+  if(quizActive){initQuiz();panel.scrollIntoView({behavior:'smooth',block:'start'});}
+});
+function shuffle(arr){return [...arr].sort(()=>Math.random()-.5);}
+function initQuiz(){
+  shuffledQ=shuffle(quizQuestions);
+  currentQ=0;score=0;answered=false;topicResults={};
+  shuffledQ.forEach(q=>topicResults[q.topic]={correct:0,total:0});
+  document.getElementById('quizStatusLabel').textContent='ready when you are';
+  renderQuestion();
+}
+function escQ(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function renderQuestion(){
+  const area=document.getElementById('quizArea');
+  const q=shuffledQ[currentQ];
+  answered=false;
+  const shuffledOpts=shuffle(q.opts.map((o,i)=>({text:o,origIdx:i})));
+  area.innerHTML=`
+    <div class="quiz-q">
+      <div class="q-num">Question ${currentQ+1} of ${shuffledQ.length} · ${q.topic}</div>
+      <div class="q-text">${q.q}</div>
+      <div class="q-options" id="qOpts">
+        ${shuffledOpts.map(o=>`<button class="q-opt" data-orig="${o.origIdx}" onclick="selectAnswer(this,${o.origIdx},${q.correct})">${escQ(o.text)}</button>`).join('')}
+      </div>
+      <div class="q-feedback" id="qFeedback"></div>
+    </div>
+    <div class="quiz-nav">
+      <div></div>
+      <div class="quiz-progress-wrap">
+        <div class="quiz-track"><div class="quiz-fill" style="width:${(currentQ/shuffledQ.length)*100}%"></div></div>
+        <div class="quiz-label">${currentQ} of ${shuffledQ.length} answered</div>
+      </div>
+      <button class="quiz-btn next" id="nextBtn" onclick="nextQuestion()" disabled>Next →</button>
+    </div>`;
+  document.getElementById('quizStatusLabel').textContent=`Question ${currentQ+1} of ${shuffledQ.length}`;
+}
+function selectAnswer(btn,chosen,correct){
+  if(answered)return; answered=true;
+  const q=shuffledQ[currentQ];
+  const isCorrect=chosen===correct;
+  topicResults[q.topic].total++;
+  if(isCorrect){score++;topicResults[q.topic].correct++;}
+  document.querySelectorAll('.q-opt').forEach(b=>{b.disabled=true;if(parseInt(b.dataset.orig)===correct)b.classList.add('correct');});
+  if(!isCorrect)btn.classList.add('wrong');
+  const fb=document.getElementById('qFeedback');
+  fb.className='q-feedback show '+(isCorrect?'good':'bad');
+  fb.innerHTML=(isCorrect?'✓ Correct! ':'✗ Not quite — ')+escQ(q.explain);
+  document.getElementById('nextBtn').disabled=false;
+}
+function nextQuestion(){
+  if(!answered)return;
+  currentQ++;
+  if(currentQ>=shuffledQ.length)renderResults();
+  else renderQuestion();
+}
+function renderResults(){
+  const pct=Math.round((score/shuffledQ.length)*100);
+  let msg=pct>=90?'🔥 Excellent! You\'re ready for the test.':pct>=70?'👍 Solid work! Review the flagged topics.':pct>=50?'📖 Keep studying — focus on the red topics.':'💪 Spend more time reviewing — you\'ve got this!';
+  const topicHTML=Object.entries(topicResults).map(([topic,res])=>{
+    if(!res.total)return'';
+    const ratio=res.correct/res.total;
+    const dc=ratio===1?'dot-good':ratio>=.5?'dot-mid':'dot-bad';
+    const sc=ratio===1?'status-good':ratio>=.5?'status-mid':'status-bad';
+    const st=ratio===1?'✓ Solid':ratio>=.5?'~ Review':'✗ Study this';
+    return`<div class="topic-row"><div class="topic-dot ${dc}"></div><span class="t-name">${topic}</span><span class="topic-status ${sc}">${st}</span></div>`;
+  }).join('');
+  document.getElementById('quizArea').innerHTML=`
+    <div class="quiz-results">
+      <div class="results-score">${score}<span> / ${shuffledQ.length}</span></div>
+      <div class="results-msg">${msg}</div>
+      <div class="results-breakdown"><h4>Topic Breakdown</h4>${topicHTML}</div>
+      <div style="margin-top:20px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="quiz-btn restart" onclick="initQuiz()">↺ Retake Quiz</button>
+        <button class="quiz-btn next" onclick="document.getElementById('studyToggle').click()">Close Quiz</button>
+      </div>
+    </div>`;
+  document.getElementById('quizStatusLabel').textContent=`${score}/${shuffledQ.length} — ${pct}%`;
+  quizTaken++;
+  if(quizTaken>1)unlockAchievement('practice_pro');
+  if(score===shuffledQ.length)unlockAchievement('perfect_score');
+  if(pct>=80){ highScoreCount++; if(highScoreCount>=3) unlockAchievement('quiz_streak'); }
+}
+
+/* ── FLIP CARDS ── */
+document.getElementById('flipToggle').addEventListener('click',()=>{
+  const panel=document.getElementById('flipPanel');
+  const toggle=document.getElementById('flipToggle');
+  const isOpen=panel.classList.contains('open');
+  panel.classList.toggle('open',!isOpen);
+  toggle.classList.toggle('active',!isOpen);
+  if(!isOpen){
+    panel.scrollIntoView({behavior:'smooth',block:'start'});
+    // Small delay so panel is visible before we render into it
+    setTimeout(() => { renderFlipCard(); }, 50);
+  }
+});
+function renderFlipCard(){
+  if(!flipCards.length){
+    document.getElementById('flipTerm').textContent='No flash cards found';
+    document.getElementById('flipDef').textContent='Make sure your Google Sheet has Term & Definition columns (cols W & X, or nearby).';
+    document.getElementById('flipCounter').textContent='0 / 0';
+    document.getElementById('flipMeta').textContent='No cards loaded';
+    return;
+  }
+  const i=flipOrder[flipIndex] ?? 0;
+  const card=flipCards[i];
+  if(!card)return;
+  const pct=((flipIndex+1)/flipCards.length)*100;
+  isFlipped=false;
+  document.getElementById('flipScene').classList.remove('flipped');
+  document.getElementById('flipTerm').textContent = card.term;
+  document.getElementById('flipDef').textContent = card.def;
+  document.getElementById('flipCounter').textContent=`${flipIndex+1} / ${flipCards.length}`;
+  document.getElementById('flipMeta').textContent=`Card ${flipIndex+1} of ${flipCards.length}`;
+  document.getElementById('flipProgFill').style.width=pct+'%';
+}
+function flipCard(){isFlipped=!isFlipped;document.getElementById('flipScene').classList.toggle('flipped',isFlipped);}
+function nextFlip(){flipIndex=(flipIndex+1)%flipCards.length;renderFlipCard();}
+function prevFlip(){flipIndex=(flipIndex-1+flipCards.length)%flipCards.length;renderFlipCard();}
+function shuffleFlipCards(){flipOrder=[...flipOrder].sort(()=>Math.random()-.5);flipIndex=0;renderFlipCard();}
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('flipPanel').classList.contains('open'))return;
+  if(e.key==='ArrowRight')nextFlip();
+  if(e.key==='ArrowLeft')prevFlip();
+  if(e.key===' '){e.preventDefault();flipCard();}
+});
+
+/* ── ACHIEVEMENTS ── */
+const ACHIEVEMENTS=[
+  {id:'early_bird',   icon:'🐦',label:'Early Bird',    desc:'Finish an assignment before its due date',      color:'green'},
+  {id:'perfect_score',icon:'🎯',label:'Perfect Score', desc:'Get 100% on the quiz',                          color:'gold'},
+  {id:'speed_run',    icon:'⚡',label:'Speed Run',     desc:'Complete 3+ assignments in one session',        color:'blue'},
+  {id:'comeback_kid', icon:'🔄',label:'Comeback Kid',  desc:'Undo then redo a completion',                   color:'purple'},
+  {id:'unit_complete',icon:'🏆',label:'Unit Complete', desc:'Hit 100% — all assignments done!',              color:'gold'},
+  {id:'on_a_roll',    icon:'🔥',label:'On a Roll',     desc:'Complete 5 assignments without leaving',        color:'red'},
+  {id:'scholar',      icon:'🧠',label:'Scholar',       desc:'Open 5 different cheat sheets in one visit',    color:'blue'},
+  {id:'practice_pro', icon:'💪',label:'Practice Pro',  desc:'Retake the quiz at least once',                 color:'green'},
+  {id:'night_owl',    icon:'🦉',label:'Night Owl',     desc:'Complete an assignment after 9 PM',             color:'purple'},
+  {id:'first_step',   icon:'🌱',label:'First Step',    desc:'Complete your very first assignment',           color:'green'},
+  {id:'halfway',      icon:'⭐',label:'Halfway There', desc:'Complete 50% of all assignments',               color:'blue'},
+  {id:'quiz_streak',  icon:'🎓',label:'Quiz Master',   desc:'Score 80%+ on the quiz three times',           color:'gold'},
+];
+function renderAchievements(){
+  const list=document.getElementById('achList');
+  const count=document.getElementById('achCount');
+  if(!list)return;
+  list.innerHTML=ACHIEVEMENTS.map(a=>`<div class="ach-badge ${unlockedAch.has(a.id)?'unlocked '+a.color:''}" id="ach-${a.id}"><span>${a.icon}</span> ${a.label}<div class="ach-tooltip">${a.desc}</div></div>`).join('');
+  if(count)count.textContent=`${unlockedAch.size} / ${ACHIEVEMENTS.length} unlocked`;
+}
+function unlockAchievement(id){
+  if(unlockedAch.has(id))return;
+  unlockedAch.add(id); saveExtras(); renderAchievements();
+  const ach=ACHIEVEMENTS.find(a=>a.id===id);
+  if(ach)showAchievementToast(ach);
+}
+function showAchievementToast(ach){
+  const toast=document.createElement('div');
+  toast.style.cssText=`position:fixed;bottom:80px;right:24px;z-index:400;background:var(--cloud);border:1.5px solid var(--line);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px rgba(37,48,53,.18);display:flex;align-items:center;gap:10px;font-family:'DM Sans',sans-serif;font-size:13px;animation:achToast .4s cubic-bezier(.4,0,.2,1) forwards;max-width:280px;`;
+  toast.innerHTML=`<span style="font-size:22px">${ach.icon}</span><div><div style="font-weight:700;color:var(--ink);margin-bottom:2px;">Achievement Unlocked!</div><div style="color:var(--ash)">${ach.label}</div></div>`;
+  document.body.appendChild(toast);
+  setTimeout(()=>{toast.style.opacity='0';toast.style.transition='opacity .4s';setTimeout(()=>toast.remove(),400);},3500);
+}
+const toastStyle=document.createElement('style');
+toastStyle.textContent=`@keyframes achToast{from{transform:translateX(100%);opacity:0;}to{transform:translateX(0);opacity:1;}}`;
+document.head.appendChild(toastStyle);
+function checkAchievements(){
+  if(doneCount===total&&total>0)unlockAchievement('unit_complete');
+  if(doneCount>=Math.ceil(total/2)&&total>0)unlockAchievement('halfway');
+  if(sessionCompleted>=3)unlockAchievement('speed_run');
+  if(sessionCompleted>=5)unlockAchievement('on_a_roll');
+  if(sessionCheatSheets.size>=5)unlockAchievement('scholar');
+}
+
+/* ── CONFETTI ── */
+function launchConfetti(){
+  const colors=['#7BA891','#6B8FA8','#f0c030','#e08080','#a0c0e8','#c5a8e0','#f9e08a'];
+  for(let i=0;i<120;i++){
+    setTimeout(()=>{
+      const piece=document.createElement('div');
+      piece.className='confetti-piece';
+      const size=Math.random()*8+6;
+      piece.style.cssText=`left:${Math.random()*100}vw;width:${size}px;height:${size}px;background:${colors[Math.floor(Math.random()*colors.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${Math.random()*2+2}s;animation-delay:${Math.random()*.5}s;`;
+      document.body.appendChild(piece);
+      setTimeout(()=>piece.remove(),4000);
+    },i*20);
+  }
+}
+
+/* ── DARK MODE ── */
+// Dark mode: load from localStorage, fallback to device preference
+const savedDark = safeStorage.getItem('darkMode_v1');
+let darkMode = savedDark !== null ? savedDark === 'true' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+function applyDarkMode() {
+  document.body.classList.toggle('dark', darkMode);
+  document.getElementById('darkToggle').textContent = darkMode ? '☀️' : '🌙';
+}
+applyDarkMode();
+// Listen for device preference changes
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+  if (safeStorage.getItem('darkMode_v1') === null) {
+    darkMode = e.matches;
+    applyDarkMode();
+  }
+});
+document.getElementById('darkToggle').addEventListener('click',()=>{
+  darkMode=!darkMode;
+  safeStorage.setItem('darkMode_v1', darkMode);
+  applyDarkMode();
+});
+
+/* ── FILTER BUTTONS ── */
+document.querySelectorAll('.filter-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCards(btn.dataset.filter);
+  });
+});
+
+/* ── START ── */
+init();
+</script>
+</body>
+</html>
